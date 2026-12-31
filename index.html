@@ -81,6 +81,7 @@ input,select{background:#fff;color:var(--ink);width:100%}
 <li><svg><use href="#s0"/></svg><div><b>Black Jacks</b> blow out one rival lantern, unless it's part of a finished row.</div></li>
 <li><svg style="color:var(--c1)"><use href="#lan"/></svg><div>Five in a line, any direction, is a row. Corner beacons count for everyone.</div></li>
 <li><svg style="color:var(--c2)"><use href="#lan"/></svg><div>With two teams, two rows win. With three teams, one row wins. A second row may share one lantern with the first.</div></li>
+<li><svg><use href="#s2"/></svg><div><b>All tables</b> lets you step away and come back later. <b>Quit</b> takes you out of the game for good.</div></li>
 <li><svg style="color:var(--c3)"><use href="#lan"/></svg><div>If a card has nowhere to go, swap it for a new one, once a turn. Four players make two pairs, seated alternately.</div></li>
 </ul></div></div>
 </main>
@@ -124,6 +125,8 @@ input,select{background:#fff;color:var(--ink);width:100%}
 #lobby li{display:grid;justify-items:center;font-weight:700;width:96px;text-align:center;overflow-wrap:anywhere}
 #lobby li svg{width:66px;height:66px}
 #lobby .quiet{color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+#qd{border:0;border-radius:18px;padding:24px;max-width:min(400px,calc(100vw - 32px));background:var(--paper);color:var(--ink)}#qd::backdrop{background:#062e32cc}#qd p{margin:10px 0 18px}#qd #qn{background:#cfe6df}
+.seat.left{opacity:.6;text-decoration:line-through}
 #win{background:var(--lit);color:var(--ink);border-radius:14px;padding:14px 18px;margin-bottom:10px;justify-content:space-between}
 @media(max-width:1000px){#play{grid-template-columns:minmax(0,1fr)}#chat{height:130px}
 #game.on #side{position:fixed;right:10px;bottom:10px;width:min(340px,calc(100vw - 20px));z-index:5;box-shadow:0 8px 30px #0009}#game.on:not(.talk) #side{display:none}}
@@ -132,11 +135,12 @@ input,select{background:#fff;color:var(--ink);width:100%}
 #game.on #play{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);margin-top:6px}
 #game.on #left{height:100%;display:flex;flex-direction:column;gap:6px}
 #bar{flex:none;flex-wrap:nowrap}#bar .row{flex-wrap:nowrap;gap:6px}#bar button{padding-inline:12px;font-size:15px;white-space:nowrap}#win,#seats{flex:none}#win{margin:0;padding:6px 14px}
-@media(max-width:600px){#game .wrap{padding-inline:6px}#bar h2{font-size:18px}#bar button{padding-inline:9px;font-size:14px}.seat{font-size:13px;padding-right:9px}.seat svg{width:22px;height:22px}}
+@media(max-width:600px){#game .wrap{padding-inline:6px}#bar h2{font-size:18px}#bar button{padding-inline:7px;font-size:13px}#bar .row{gap:4px}.seat{font-size:13px;padding-right:9px}.seat svg{width:22px;height:22px}}
 </style>
 <div class="wrap">
-<div class="row" id="bar"><h2 id="tname"></h2><div class="row"><button class="quiet" id="talk" aria-expanded="false">Chat</button><button class="quiet" id="snd"></button><button class="quiet" id="back">Leave view</button></div></div>
+<div class="row" id="bar"><h2 id="tname"></h2><div class="row"><button class="quiet" id="talk" aria-expanded="false">Chat</button><button class="quiet" id="snd"></button><button class="quiet" id="back">Leave view</button><button class="quiet" id="quit">Quit</button></div></div>
 <p class="note" id="net" role="status" hidden></p>
+<dialog id="qd" aria-labelledby="qh"><h2 id="qh">Quit this game?</h2><p id="qp"></p><div class="row"><button class="go" id="qy">Quit game</button><button id="qn">Keep playing</button></div></dialog>
 <div id="lobby" hidden><h2 id="lh"></h2><ul id="ll"></ul><p id="lp"></p>
 <div class="row" id="inv"><b id="ic" style="font:700 30px/1 'Baloo 2',sans-serif;letter-spacing:.08em"></b><button id="copy">Copy invite link</button><input id="link" readonly aria-label="Invite link" style="flex:1 1 220px"></div>
 <label id="lt" hidden>Teams <select id="teams"><option value="3">Three teams of two</option><option value="2">Two teams of three</option></select></label>
@@ -184,7 +188,8 @@ function targets(g,p,card){
   return o;
 }
 function draw(g,p){if(!g.deck.length){g.deck=shuffle(g.disc);g.disc=[]}if(g.deck.length)g.hands[p].push(g.deck.pop())}
-function next(g){g.turn=(g.turn+1)%g.players.length;g.swapped=false;g.n++}
+const gone=(g,i)=>(g.out||[]).includes(i);
+function next(g){let k=0;do g.turn=(g.turn+1)%g.players.length;while(gone(g,g.turn)&&++k<g.players.length);g.swapped=false;g.n++}
 function play(old,p,h,cell){
   const g=structuredClone(old),card=g.hands[p][h],t=teamOf(g,p);
   if(g.status!=='play'||g.turn!==p||!targets(g,p,card).includes(cell))return null;
@@ -206,7 +211,11 @@ function play(old,p,h,cell){
 function swap(old,p,h){const g=structuredClone(old),c=g.hands[p][h];if(g.turn!==p||g.swapped||c===undefined||targets(g,p,c).length)return null;
   g.hands[p].splice(h,1);draw(g,p);g.disc.push(c);g.swapped=true;g.last={p,k:'swap',card:c};g.n++;return g}
 function pass(old,k='pass'){const g=structuredClone(old);g.last={p:g.turn,k};if(k==='pass')g.passes++;
-  if(g.passes>=g.players.length){g.status='over';g.winner=0;g.n++}else next(g);return g}
+  if(g.passes>=g.players.length-(g.out||[]).length){g.status='over';g.winner=0;g.n++}else next(g);return g}
+function quit(old,p){const g=structuredClone(old);g.out=[...(g.out||[]).filter(i=>i!==p),p];g.last={p,k:'quit'};g.passes=0;
+  const left=new Set(g.players.map((_,i)=>i).filter(i=>!gone(g,i)).map(i=>teamOf(g,i)));
+  if(left.size<2){g.status='over';g.winner=[...left][0]||0;g.n++}else if(g.turn===p)next(g);else g.n++;
+  return g}
 function bot(g){
   const p=g.turn,t=teamOf(g,p);let best=null,bs=-1;
   g.hands[p].forEach((c,h)=>{for(const i of targets(g,p,c)){let s=Math.random();
@@ -245,6 +254,7 @@ function webdb(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)loop()});
   const remember=c=>{codes=[c,...codes.filter(x=>x!==c)];codes.slice(12).forEach(x=>have.delete(x));codes=codes.slice(0,12);keep()};
   return{
+    forget(c){codes=codes.filter(x=>x!==c);have.delete(c);keep();fire()},
     async add(c){const had=codes.includes(c);if(had&&have.has(c))return true;remember(c);await fresh();if(have.has(c))return true;if(fails)throw 0;return false},
     doc(p){const[,c,,who]=p.split('/');return{
       async get(){await fresh();if(fails)throw{code:'unavailable'};return snap(c,have.get(c)?.state)},
@@ -293,16 +303,16 @@ function render(){
   if(!view)return drawHome();
   const p=myP(g),lob=g.status==='lobby',host=g.host===me,on=view!=='solo';
   $('tname').textContent=on?g.name:'Practice game';$('snd').textContent=sound?'Sound on':'Sound off';
-  $('back').textContent=on?'All tables':'Leave practice';
-  $('game').classList.toggle('on',!lob);$('talk').hidden=!on||lob;$('lobby').hidden=!lob;$('play').hidden=false;$('left').hidden=lob;$('side').hidden=!on;$('play').style.gridTemplateColumns=on&&!lob?'':'minmax(0,1fr)';
+  $('back').textContent=on?'All tables':'Home';
+  $('game').classList.toggle('on',!lob);$('talk').hidden=!on||lob;$('lobby').hidden=!lob;$('quit').hidden=lob;$('play').hidden=false;$('left').hidden=lob;$('side').hidden=!on;$('play').style.gridTemplateColumns=on&&!lob?'':'minmax(0,1fr)';
   if(on)drawChat();
   if(lob)return drawLobby(g,host);
   const mine=g.status==='play'&&g.turn===p,nm=i=>view==='solo'?(i?'Computer':'You'):i===p?'You':g.players[i].name;
-  $('seats').innerHTML=g.players.map((q,i)=>`<span class="seat ${g.status==='play'&&g.turn===i?'on':''}">${lan(teamOf(g,i))}${esc(nm(i))}</span>`).join('')+
+  $('seats').innerHTML=g.players.map((q,i)=>`<span class="seat ${gone(g,i)?'left':g.status==='play'&&g.turn===i?'on':''}">${lan(teamOf(g,i))}${esc(nm(i))}</span>`).join('')+
     [...Array(g.teams)].map((_,i)=>`<span class="seat" style="padding-left:12px">${TN[i+1]} rows ${g.rows.filter(r=>r.t===i+1).length} of ${+g.need}</span>`).join('');
   $('turn').textContent=g.status==='over'?'':mine?(sel<0?'Your turn. Pick a card.':targets(g,p,g.hands[p][sel]).length?'Now tap a glowing space.':'That card has nowhere to go.'):`${nm(g.turn)==='You'?'Your':nm(g.turn)+"'s"} turn`;
   const l=g.last,w=l&&nm(l.p);
-  $('last').textContent=!l?'The board is laid out fresh every game.':l.k==='play'?(l.card===GUST?`${w} blew out a lantern on ${cname(g.layout[l.cell])}.`:`${w} lit ${cname(g.layout[l.cell])}${l.card===SPARK?' with a red Jack':''}${l.made?' and finished a row!':'.'}`):l.k==='swap'?`${w} swapped a card.`:l.k==='skip'?`${w} ${w==='You'?'were':'was'} skipped.`:`${w} passed.`;
+  $('last').textContent=!l?'The board is laid out fresh every game.':l.k==='play'?(l.card===GUST?`${w} blew out a lantern on ${cname(g.layout[l.cell])}.`:`${w} lit ${cname(g.layout[l.cell])}${l.card===SPARK?' with a red Jack':''}${l.made?' and finished a row!':'.'}`):l.k==='quit'?`${w} quit the game.`:l.k==='swap'?`${w} swapped a card.`:l.k==='skip'?`${w} ${w==='You'?'were':'was'} skipped.`:`${w} passed.`;
   if(sel>=(g.hands[p]||[]).length||!mine)sel=-1;
   const can=mine&&sel>=0?targets(g,p,g.hands[p][sel]):[];
   cells.forEach((b,i)=>{const f=g.layout[i],ch=g.chips[i],k=f+'|'+ch;
@@ -316,10 +326,10 @@ function render(){
   const dead=mine&&sel>=0&&!can.length;
   $('swap').hidden=!(dead&&!g.swapped);
   $('pass').hidden=!(mine&&g.hands[p].every(c=>!targets(g,p,c).length)&&g.swapped);
-  $('skip').hidden=!(on&&host&&g.status==='play'&&!mine);
-  for(const b of['swap','pass','skip','again','start','join','stand','close'])$(b).disabled=busy||stale;
+  $('skip').hidden=!(on&&p>=0&&(host||gone(g,g.players.findIndex(q=>q.id===g.host)))&&g.status==='play'&&!mine);
+  for(const b of['swap','pass','skip','quit','again','start','join','stand','close'])$(b).disabled=busy||stale;
   $('win').hidden=g.status!=='over';
-  if(g.status==='over'){const won=p>=0&&g.winner===teamOf(g,p);$('wt').textContent=!g.winner?"Nobody can move. It's a draw.":won?'You win! Lovely rows.':`${TN[g.winner]} wins the harbor.`;$('again').hidden=on&&p<0}
+  if(g.status==='over'){const won=p>=0&&g.winner===teamOf(g,p);$('wt').textContent=(l?.k==='quit'?`${w} quit. `:'')+(!g.winner?"Nobody can move. It's a draw.":won?'You win! Lovely rows.':`${TN[g.winner]} wins the harbor.`);$('again').hidden=on&&(p<0||gone(g,g.players.findIndex(q=>q.id===g.host)))}
   const key=view+':'+g.n;if(mine&&heard!==key){if(heard.startsWith(view+':'))ping();heard=key}else if(!mine)heard=key;
   document.title=mine?'Your turn! Lantern Row':'Lantern Row';
 }
@@ -355,7 +365,7 @@ function enter(id){
   if(id!=='solo')offP=db.collection(`rooms/${id}/players`).onSnapshot(s=>{people=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>net('Table talk lost its connection. Reopen the page to get it back.'));
   render();scrollTo(0,0);botGo();
 }
-function leave(m){hash('');offP?.();offP=null;view=null;sel=-1;if(m)say(m);render()}
+function leave(m){if($('qd').open)$('qd').close();hash('');offP?.();offP=null;view=null;sel=-1;if(m)say(m);render()}
 function name(){const n=$('nm').value.trim();if(!n){say('Add your name first, so friends know who you are.');$('nm').focus();return null}store.set('name',n);return n}
 const seatDoc=id=>db.doc(`rooms/${id}/players/${me}`);
 $('nm').onchange=()=>store.set('name',$('nm').value.trim());
@@ -370,9 +380,30 @@ $('close').onclick=()=>{const id=view,ps=people.map(p=>p.id);write(async()=>{for
 $('start').onclick=()=>{const g=G(),s=seats().slice(0,6),t=s.length===6?+$('teams').value:s.length===3?3:2;
   if([2,3,4,6].includes(s.length))commit({...deal(s.map(({id,name})=>({id,name})),t),name:g.name,host:g.host,hostName:g.hostName})};
 $('teams').onchange=render;
-$('again').onclick=()=>{const g=G(),f=(g.first+1)%g.players.length,d=deal(g.players,g.teams,f);if(view==='solo')commit(d);else commit({...d,n:g.n+1,name:g.name,host:g.host,hostName:g.hostName})};
+$('again').onclick=()=>{const g=G();
+  // Somebody quit, so go back to the table and let seats be filled again.
+  if(g.out?.length){commit({status:'lobby',name:g.name,host:g.host,hostName:g.hostName,n:g.n+1});return}
+  const f=(g.first+1)%g.players.length,d=deal(g.players,g.teams,f);if(view==='solo')commit(d);else commit({...d,n:g.n+1,name:g.name,host:g.host,hostName:g.hostName})};
 $('solo').onclick=()=>{try{solo??=JSON.parse(store.get('solo'))}catch{}if(!solo||solo.status!=='play')solo=deal([{id:'me',name:'You'},{id:'bot',name:'Computer'}],2);enter('solo')};
 $('talk').onclick=()=>{const o=$('game').classList.toggle('talk');$('talk').textContent=o?'Close chat':'Chat';$('talk').setAttribute('aria-expanded',o);if(o)$('chat').scrollTop=1e6};
+async function quitNow(){
+  const id=view,g=G();
+  if(id==='solo'){clearTimeout(bt);solo=null;store.set('solo','');leave('You quit the practice game.');return}
+  const p=myP(g);
+  if(g.status==='play'&&p>=0){
+    const ok=await write(async()=>{for(let k=0;;k++){
+        const x=await db.doc('rooms/'+id).get();if(!x.exists||x.data().status!=='play')break;
+        try{await db.doc('rooms/'+id).set({...quit(x.data(),p),at:Date.now()});break}catch(e){if(e?.code!=='conflict'||k>2)throw e}}
+      await seatDoc(id).delete()});
+    if(!ok)return;
+  }
+  leave('You left the game.');db.forget(id);
+}
+$('quit').onclick=()=>{const g=G();if(g.status!=='play'||(view!=='solo'&&myP(g)<0)){quitNow();return}
+  const more=view!=='solo'&&g.players.length-(g.out||[]).length>2;
+  $('qp').textContent=view==='solo'?'This practice game will be thrown away.':more?"You can't come back to this game. The others can keep playing without you if there are still two teams.":"You can't come back to this game, and your rival wins.";$('qd').showModal()};
+$('qn').onclick=()=>$('qd').close();
+$('qy').onclick=()=>{$('qd').close();quitNow()};
 $('back').onclick=()=>leave('');
 $('snd').onclick=()=>{sound=!sound;store.set('snd',sound?'on':'off');render()};
 $('hand').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=G();if(g.status!=='play'||g.turn!==myP(g))return;const i=+b.dataset.i;sel=sel===i?-1:i;render();$('hand').children[i]?.focus()};
