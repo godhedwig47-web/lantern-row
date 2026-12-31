@@ -246,7 +246,7 @@ function webdb(){
     for(const[c,f]of seatSubs)f({metadata:meta(),docs:Object.entries(have.get(c)?.seats||{}).map(([k,v])=>snap(k,v))})};
   async function pull(){
     try{const known=Object.fromEntries(codes.map(c=>[c,have.get(c)?.rev??0])),d=codes.length?await call('lr_sync',{p_known:known}):{rooms:[],gone:[]};
-      for(const x of d.rooms)if(!(have.get(x.code)?.rev>=x.rev))have.set(x.code,x);
+      for(const x of d.rooms)if(!(have.get(x.code)?.rev>=x.rev)&&!(have.get(x.code)?.state.n>x.state.n))have.set(x.code,x);
       if(d.gone.length){d.gone.forEach(c=>have.delete(c));codes=codes.filter(c=>!d.gone.includes(c));keep()}
       const news=d.rooms.length||d.gone.length||fails>1||!loaded;fails=0;if(news)fire();
     }catch{if(++fails===2)fire()}
@@ -257,6 +257,7 @@ function webdb(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)loop()});
   const remember=c=>{codes=[c,...codes.filter(x=>x!==c)];codes.slice(12).forEach(x=>have.delete(x));codes=codes.slice(0,12);keep()};
   return{
+    atomic:true,
     forget(c){codes=codes.filter(x=>x!==c);have.delete(c);keep();fire()},
     async add(c){const had=codes.includes(c);if(had&&have.has(c))return true;remember(c);await fresh();if(have.has(c))return true;if(fails)throw 0;return false},
     doc(p){const[,c,,who]=p.split('/');return{
@@ -265,6 +266,7 @@ function webdb(){
         if(who){if(!await call('lr_seat',{p_code:c,p_id:who,p_seat:v}))throw{code:'invalid_argument'}}
         else if(!have.has(c)){if(!await call('lr_open',{p_code:c,p_state:v}))throw{code:'unavailable'};remember(c)}
         else if(!await call('lr_save',{p_code:c,p_expect:have.get(c).state.n,p_state:v})){await fresh();throw{code:'conflict'}}
+        else if(have.has(c)){have.set(c,{...have.get(c),state:v});fire();sync();return}
         await fresh()},
       async delete(){if(who)await call('lr_seat',{p_code:c,p_id:who,p_seat:null});else await call('lr_close',{p_code:c,p_host:me});await fresh()}}},
     collection(p){const c=p.split('/')[1];return{onSnapshot(f){if(!c){roomSub=f;loop();return()=>{roomSub=null}}seatSubs.set(c,f);setTimeout(fire);return()=>seatSubs.delete(c)}}}
@@ -275,7 +277,9 @@ function webdb(){
 let db=null,me=store.get('id'),rooms=new Map(),view=null,solo=null,people=[],offP=null,sel=-1,busy=false,stale=false,heard='',wantN=0,sound=store.get('snd')!=='off',ac=null,loaded=false,err='';
 if(!me){me='g'+Math.random().toString(36).slice(2,12);store.set('id',me)}
 $('nm').value=store.get('name')||'';
-const G=()=>view==='solo'?solo:rooms.get(view);
+let handKey='',pend=null,hint='',hintT=0;
+const G=()=>view==='solo'?solo:pend?.id===view?pend.g:rooms.get(view);
+function tell(m){hint=m;clearTimeout(hintT);hintT=setTimeout(()=>{hint='';render()},2600);render()}
 const myP=g=>view==='solo'?0:(g?.players||[]).findIndex(p=>p.id===me);
 function say(m){$('msg').textContent=m;$('msg').hidden=!m}
 function net(m){$('net').textContent=m;$('net').hidden=!m}
@@ -287,10 +291,25 @@ async function write(fn){busy=true;render();try{await fn();net('');return true}c
 async function commit(g){
   if(!g)return;sel=-1;
   if(view==='solo'){solo=g;store.set('solo',JSON.stringify(g));render();botGo();return}
-  const id=view,was=rooms.get(id).n;
-  await write(async()=>{const s=await db.doc('rooms/'+id).get();
-    if(!s.exists||s.data().n!==was){net('The board changed just before your move. Have another look.');return}
-    await db.doc('rooms/'+id).set({...g,at:Date.now()})});
+  if(pend)return;
+  const id=view,was=rooms.get(id).n,same=(a,b)=>['p','k','card','cell'].every(k=>a?.[k]===b?.[k]);
+  pend={id,g};hint='';busy=true;render();
+  let fail='';
+  for(let k=0;;k++){
+    try{
+      if(!db.atomic||k){const s=await db.doc('rooms/'+id).get(),d=s.data();
+        if(!s.exists){fail='That table was closed.';break}
+        if(d.n===g.n&&same(d.last,g.last))break; // it was saved, only the reply got lost
+        if(d.n!==was){fail='The board changed just before your move, so your card is back in your hand.';break}}
+      await db.doc('rooms/'+id).set({...g,at:Date.now()});break;
+    }catch(e){
+      if(e?.code==='invalid_argument'){fail=NOACCESS;break}
+      if(k===4){fail="Your move couldn't be sent, so your card is back in your hand. Check your connection and try again.";break}
+      if(k)net('Slow connection. Still sending your move…');
+      await new Promise(f=>setTimeout(f,e?.code==='conflict'?50:500*(k+1)));
+    }
+  }
+  pend=null;busy=false;net(fail);render();
 }
 let bt=0;
 function botGo(){clearTimeout(bt);if(view==='solo'&&solo?.status==='play'&&solo.turn===1)bt=setTimeout(()=>{if(view==='solo'&&solo.turn===1){solo=bot(solo);store.set('solo',JSON.stringify(solo));render();botGo()}},900)}
@@ -298,7 +317,16 @@ function ping(){if(!sound||!ac)return;[660,880].forEach((f,i)=>{const o=ac.creat
 addEventListener('pointerdown',()=>{try{ac??=new AudioContext();ac.resume()}catch{}});
 
 /* ---------- drawing ---------- */
-const cells=[...Array(100)].map((_,i)=>{const b=document.createElement('button');b.onclick=()=>{const g=G(),p=myP(g);if(!busy&&!stale&&g?.turn===p&&sel>=0)commit(play(g,p,sel,i))};$('board').append(b);return b});
+function tapCell(i){
+  const g=G(),p=myP(g);if(!g||g.status!=='play'||p<0)return;
+  if(pend){tell('Sending your move…');return}
+  if(g.turn!==p){tell("It's not your turn yet.");return}
+  if(sel>=0){const n=play(g,p,sel,i);if(n){commit(n);return}}
+  const h=g.hands[p].findIndex(c=>c===g.layout[i]&&!g.chips[i]);
+  if(h>=0){sel=h;hint='';render();return}
+  tell(sel<0?"You don't hold that card. Pick one from your hand.":"That card doesn't go there. Tap a glowing space.");
+}
+const cells=[...Array(100)].map((_,i)=>{const b=document.createElement('button');b.onclick=()=>{tapCell(i)};$('board').append(b);return b});
 function render(){
   const g=G();
   if(view&&!g){if(loaded&&!stale)leave('That table was closed.');return}
@@ -313,7 +341,7 @@ function render(){
   const mine=g.status==='play'&&g.turn===p,nm=i=>view==='solo'?(i?'Computer':'You'):i===p?'You':g.players[i].name;
   $('seats').innerHTML=g.players.map((q,i)=>`<span class="seat ${gone(g,i)?'left':g.status==='play'&&g.turn===i?'on':''}">${lan(teamOf(g,i))}${esc(nm(i))}</span>`).join('')+
     [...Array(g.teams)].map((_,i)=>`<span class="seat" style="padding-left:12px">${TN[i+1]} rows ${g.rows.filter(r=>r.t===i+1).length} of ${+g.need}</span>`).join('');
-  $('turn').textContent=g.status==='over'?'':mine?(sel<0?'Your turn. Pick a card.':targets(g,p,g.hands[p][sel]).length?'Now tap a glowing space.':'That card has nowhere to go.'):`${nm(g.turn)==='You'?'Your':nm(g.turn)+"'s"} turn`;
+  $('turn').textContent=g.status==='over'?'':hint?hint:mine?(sel<0?'Your turn. Pick a card.':targets(g,p,g.hands[p][sel]).length?'Now tap a glowing space.':'That card has nowhere to go.'):`${nm(g.turn)==='You'?'Your':nm(g.turn)+"'s"} turn`;
   const l=g.last,w=l&&nm(l.p);
   $('last').textContent=!l?'Cards run in order, and every card has a twin on the opposite side.':l.k==='play'?(l.card===GUST?`${w} blew out a lantern on ${cname(g.layout[l.cell])}.`:`${w} lit ${cname(g.layout[l.cell])}${l.card===SPARK?' with a red Jack':''}${l.made?' and finished a row!':'.'}`):l.k==='quit'?`${w} quit the game.`:l.k==='swap'?`${w} swapped a card.`:l.k==='skip'?`${w} ${w==='You'?'were':'was'} skipped.`:`${w} passed.`;
   if(sel>=(g.hands[p]||[]).length||!mine)sel=-1;
@@ -324,8 +352,9 @@ function render(){
     b.className=(f===FREE?'free ':'')+(r?'row5 ':'')+(can.includes(i)?'can ':'')+(l?.cell===i?'new':'');
     b.tabIndex=can.includes(i)?0:-1;
     b.setAttribute('aria-label',(f===FREE?'Corner beacon':cname(f))+(ch?`, ${TN[ch]} lantern`:'')+(r?', finished row':''))});
-  $('hand').innerHTML=(p<0?[]:g.hands[p]).map((c,i)=>{const d=g.status==='play'&&!targets(g,p,c).length;
+  const hand=(p<0?[]:g.hands[p]).map((c,i)=>{const d=g.status==='play'&&!targets(g,p,c).length;
     return`<button data-i="${i}" class="${i===sel?'sel ':''}${d?'dead':''}" aria-pressed="${i===sel}" aria-label="${cname(c)}${d?', nowhere to play':''}">${c===SPARK?`<span class="red">J</span><i>${ico('s1')+ico('s2')}</i><small>Light any</small>`:c===GUST?`J<i>${ico('s0')+ico('s3')}</i><small>Blow out</small>`:`<span class="${red(c)}">${RK[c%12]}</span>${ico('s'+(c/12|0))}`}</button>`}).join('');
+  if(handKey!==hand){handKey=hand;$('hand').innerHTML=hand}
   const dead=mine&&sel>=0&&!can.length;
   $('swap').hidden=!(dead&&!g.swapped);
   $('pass').hidden=!(mine&&g.hands[p].every(c=>!targets(g,p,c).length)&&g.swapped);
@@ -409,7 +438,7 @@ $('qn').onclick=()=>$('qd').close();
 $('qy').onclick=()=>{$('qd').close();quitNow()};
 $('back').onclick=()=>leave('');
 $('snd').onclick=()=>{sound=!sound;store.set('snd',sound?'on':'off');render()};
-$('hand').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=G();if(g.status!=='play'||g.turn!==myP(g))return;const i=+b.dataset.i;sel=sel===i?-1:i;render();$('hand').children[i]?.focus()};
+$('hand').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=G();if(g.status!=='play'||g.turn!==myP(g))return;const i=+b.dataset.i;hint='';sel=sel===i?-1:i;render();$('hand').children[i]?.focus()};
 $('swap').onclick=()=>commit(swap(G(),myP(G()),sel));
 $('pass').onclick=()=>commit(pass(G()));
 $('skip').onclick=()=>commit(pass(G(),'skip'));
