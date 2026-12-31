@@ -34,6 +34,9 @@ input,select{background:#fff;color:var(--ink);width:100%}
 <symbol id="s3" viewBox="0 0 24 24"><path d="M10.500 14L8 23h8l-2.500-9z" fill="#1b2430"/><circle cx="12" cy="6.500" r="5" fill="#1b2430"/><circle cx="6.500" cy="14" r="5" fill="#1b2430"/><circle cx="17.500" cy="14" r="5" fill="#1b2430"/></symbol>
 <symbol id="spark" viewBox="0 0 24 24"><path d="M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#e79a00"/></symbol>
 <symbol id="lan" viewBox="0 0 40 40"><rect x="13" y="2" width="14" height="5" rx="2" fill="#12302f"/><rect x="13" y="33" width="14" height="5" rx="2" fill="#12302f"/><ellipse cx="20" cy="20" rx="17" ry="14.5" fill="currentColor"/><path d="M20 5.5c10 2 17 7 17 14.5S30 33 20 34.500c5-4 8-8 8-14.500S25 9 20 5.500z" fill="#000" opacity=".16"/><ellipse cx="12" cy="15" rx="4" ry="5" fill="#fff" opacity=".4"/></symbol>
+<symbol id="ring" viewBox="0 0 40 40"><rect x="12" y="0" width="16" height="4" rx="1.500" fill="#12302f"/><rect x="12" y="36" width="16" height="4" rx="1.500" fill="#12302f"/><ellipse cx="20" cy="20" rx="20" ry="17.500" fill="currentColor"/><path d="M20 2.500c11 1 20 8 20 17.500S31 36.500 20 37.500c9-3 14-10 14-17.500S29 5.500 20 2.500z" fill="#000" opacity=".16"/><ellipse cx="20" cy="20" rx="14.800" ry="14.200" fill="#fff8ea"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M4.500 11a7.500 7.500 0 0 0 15 0M12 18.500V22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+<symbol id="micoff" viewBox="0 0 24 24"><use href="#mic"/><path d="M3 3l18 18" stroke="#d43a27" stroke-width="3" stroke-linecap="round"/></symbol>
 <symbol id="m1" viewBox="0 0 40 40"><circle cx="20" cy="20" r="4.500" fill="#fff"/></symbol>
 <symbol id="m2" viewBox="0 0 40 40"><path d="M13 16h14M13 24h14" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
 <symbol id="m3" viewBox="0 0 40 40"><path d="M20 12l8 14H12z" fill="#4d3300"/></symbol>
@@ -82,6 +85,7 @@ input,select{background:#fff;color:var(--ink);width:100%}
 <li><svg style="color:var(--c1)"><use href="#lan"/></svg><div>Five in a line, any direction, is a row. Corner beacons count for everyone.</div></li>
 <li><svg style="color:var(--c2)"><use href="#lan"/></svg><div>With two teams, two rows win. With three teams, one row wins. A second row may share one lantern with the first.</div></li>
 <li><svg><use href="#s2"/></svg><div><b>All tables</b> lets you step away and come back later. <b>Quit</b> takes you out of the game for good.</div></li>
+<li><svg style="color:var(--ink)"><use href="#mic"/></svg><div>Press <b>Voice</b> at a table to talk out loud with everyone else who has pressed it. Press it again to mute.</div></li>
 <li><svg style="color:var(--c3)"><use href="#lan"/></svg><div>If a card has nowhere to go, swap it for a new one, once a turn. Four players make two pairs, seated alternately.</div></li>
 </ul></div></div>
 </main>
@@ -104,8 +108,12 @@ input,select{background:#fff;color:var(--ink);width:100%}
 #board .free{background:#17787a}
 #board .free>svg.s{position:absolute;inset:15%;width:70%;height:70%}
 #board .can{box-shadow:0 0 0 3px var(--lit);background:#fff0b0;cursor:pointer;z-index:1}
-#board .chip{position:absolute;inset:2%;width:96%;height:96%}
-#board .row5{background:var(--lit)}
+#board .chip{position:absolute;inset:3%;width:94%;height:94%}
+#board .lit>span,#board .lit>svg.s{position:relative;z-index:1}
+#board button.lit{font-size:3.7cqw}#board .lit>svg.s{width:3.1cqw;height:3.1cqw}
+#board .t1{background:#f9b3a6}#board .t2{background:#b9b3ea}#board .t3{background:#fbdc92}
+#board .mk{position:absolute;width:28%;height:28%;top:-1%;left:-1%;color:#12302f}#board .mk+.mk{top:auto;left:auto;bottom:-1%;right:-1%}
+#board button.row5{background:var(--lit)}
 #board .new{outline:3px solid #fff;outline-offset:-1px;z-index:1}
 #hand{display:flex;gap:6px;justify-content:center;margin:0 auto;width:100%;max-width:560px;padding-top:12px;flex:none}
 #hand button{flex:1 1 0;max-width:74px;height:clamp(62px,12dvh,88px);min-height:0;padding:2px 0;background:var(--paper);display:grid;place-content:center;justify-items:center;gap:3px;font:700 24px/1 "Baloo 2",sans-serif;border-radius:10px;transition:transform .15s}
@@ -126,6 +134,9 @@ input,select{background:#fff;color:var(--ink);width:100%}
 #lobby li svg{width:66px;height:66px}
 #lobby .quiet{color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 #qd{border:0;border-radius:18px;padding:24px;max-width:min(400px,calc(100vw - 32px));background:var(--paper);color:var(--ink)}#qd::backdrop{background:#062e32cc}#qd p{margin:10px 0 18px}#qd #qn{background:#cfe6df}
+.mini{min-height:36px;padding:4px 12px;font-size:14px}#vc{justify-content:space-between;font-size:14px;color:var(--foam)}#vs{flex:1 1 120px}
+.seat .mi,#lobby li .mi{width:18px;height:18px}.talking{box-shadow:0 0 0 3px #fff}#lobby li.talking{box-shadow:0 0 0 3px var(--c1);border-radius:12px}
+#vbtn.live{background:var(--foam);color:var(--ink)}
 .seat.left{opacity:.6;text-decoration:line-through}
 #win{background:var(--lit);color:var(--ink);border-radius:14px;padding:14px 18px;margin-bottom:10px;justify-content:space-between}
 @media(max-width:1000px){#play{grid-template-columns:minmax(0,1fr)}#chat{height:130px}
@@ -138,7 +149,7 @@ input,select{background:#fff;color:var(--ink);width:100%}
 @media(max-width:600px){#game .wrap{padding-inline:6px}#bar h2{font-size:18px}#bar button{padding-inline:7px;font-size:13px}#bar .row{gap:4px}.seat{font-size:13px;padding-right:9px}.seat svg{width:22px;height:22px}}
 </style>
 <div class="wrap">
-<div class="row" id="bar"><h2 id="tname"></h2><div class="row"><button class="quiet" id="talk" aria-expanded="false">Chat</button><button class="quiet" id="snd"></button><button class="quiet" id="back">Leave view</button><button class="quiet" id="quit">Quit</button></div></div>
+<div class="row" id="bar"><h2 id="tname"></h2><div class="row"><button class="quiet" id="talk" aria-expanded="false">Chat</button><button class="quiet" id="vbtn">Voice</button><button class="quiet" id="snd"></button><button class="quiet" id="back">Leave view</button><button class="quiet" id="quit">Quit</button></div></div>
 <p class="note" id="net" role="status" hidden></p>
 <dialog id="qd" aria-labelledby="qh"><h2 id="qh">Quit this game?</h2><p id="qp"></p><div class="row"><button class="go" id="qy">Quit game</button><button id="qn">Keep playing</button></div></dialog>
 <div id="lobby" hidden><h2 id="lh"></h2><ul id="ll"></ul><p id="lp"></p>
@@ -150,7 +161,8 @@ input,select{background:#fff;color:var(--ink);width:100%}
 <div id="left"><div class="row" id="win" hidden><h2 id="wt"></h2><button id="again">Play again</button></div>
 <div id="seats"></div><div class="row" id="head"><div><p id="turn" role="status"></p><p id="last"></p></div><div class="row" id="acts"><button id="swap">Swap this card</button><button id="pass">Pass</button><button class="quiet" id="skip">Skip their turn</button></div></div>
 <div id="fit"><div id="board"></div></div><div id="hand"></div></div>
-<div id="side"><h3>Table talk</h3><div id="chat" aria-live="polite"></div><div class="row" id="quick"></div><form id="say"><input id="txt" maxlength="160" aria-label="Message" placeholder="Say something"><button>Send</button></form></div>
+<div id="side"><div class="row" style="justify-content:space-between"><h3>Table talk</h3><button class="mini" id="snd2"></button></div>
+<div class="row" id="vc" hidden><span id="vs" role="status"></span><button class="mini" id="vleave">Leave voice</button></div><div id="chat" aria-live="polite"></div><div class="row" id="quick"></div><form id="say"><input id="txt" maxlength="160" aria-label="Message" placeholder="Say something"><button>Send</button></form></div>
 </div></div>
 </main>
 
@@ -161,6 +173,7 @@ const COL=['','var(--c1)','var(--c2)','var(--c3)'],TN=['','Coral','Indigo','Gold
 const lan=(t,c='')=>(t=[1,2,3].includes(+t)?+t:1,`<svg class="${c}" style="color:${COL[t]}"><use href="#lan"/><use href="#m${t}"/></svg>`);
 const ico=(i,c='')=>`<svg class="${c}"><use href="#${i}"/></svg>`;
 const cname=c=>c===SPARK?'red Jack':c===GUST?'black Jack':`${RK[c%12]} of ${SU[c/12|0]}`;
+const MK=['','<circle cx="6" cy="6" r="3"/>','<path d="M2.500 4h7M2.500 8h7" stroke="currentColor" stroke-width="2"/>','<path d="M6 2l4 7H2z"/>'];
 const red=c=>[1,2].includes(c/12|0)?'red':'';
 const store={get(k){try{return localStorage.getItem('lr-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('lr-'+k,v)}catch{}}};
 $('hang').innerHTML=[[400,72,1],[490,88,3],[580,74,2],[680,38,1],[780,20,3],[880,20,2]].map(([x,y,t])=>`<svg x="${x-26}" y="${y}" width="56" height="56" style="color:${COL[t]}"><use href="#lan"/></svg>`).join('');
@@ -239,7 +252,7 @@ function webdb(){
   const have=new Map(),seatSubs=new Map();let roomSub=null,fails=0,timer=0,running=null;
   let codes=[];try{codes=JSON.parse(store.get('codes')||'[]').filter(c=>/^[A-Z0-9]{6}$/.test(c))}catch{}
   const keep=()=>store.set('codes',JSON.stringify(codes));
-  const call=async(f,b)=>{let x;try{x=await fetch(`${API}/rest/v1/rpc/${f}`,{method:'POST',headers:{apikey:KEY,'content-type':'application/json'},body:JSON.stringify(b),signal:AbortSignal.timeout(12000)})}catch{throw{code:'unavailable'}}
+  const call=async(f,b)=>{let x;try{x=await fetch(`${API}/rest/v1/rpc/${f}`,{method:'POST',headers:{apikey:KEY,'content-type':'application/json'},body:JSON.stringify(b),keepalive:!!b.p_leave,signal:AbortSignal.timeout(12000)})}catch{throw{code:'unavailable'}}
     const j=await x.json().catch(()=>null);if(!x.ok)throw{code:j?.message==='full'?'quota_exceeded':j?.message==='bad_request'?'invalid_argument':'unavailable'};return j};
   const snap=(id,v)=>({id,exists:!!v,data:()=>v}),meta=()=>({fromCache:fails>1,hasPendingWrites:false});
   const fire=()=>{roomSub?.({metadata:meta(),docs:codes.filter(c=>have.has(c)).map(c=>snap(c,have.get(c).state))});
@@ -258,6 +271,7 @@ function webdb(){
   const remember=c=>{codes=[c,...codes.filter(x=>x!==c)];codes.slice(12).forEach(x=>have.delete(x));codes=codes.slice(0,12);keep()};
   return{
     atomic:true,
+    voice:b=>call('lr_voice',b),
     forget(c){codes=codes.filter(x=>x!==c);have.delete(c);keep();fire()},
     async add(c){const had=codes.includes(c);if(had&&have.has(c))return true;remember(c);await fresh();if(have.has(c))return true;if(fails)throw 0;return false},
     doc(p){const[,c,,who]=p.split('/');return{
@@ -316,6 +330,82 @@ function botGo(){clearTimeout(bt);if(view==='solo'&&solo?.status==='play'&&solo.
 function ping(){if(!sound||!ac)return;[660,880].forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.14;o.frequency.value=f;v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.4)})}
 addEventListener('pointerdown',()=>{try{ac??=new AudioContext();ac.resume()}catch{}});
 
+/* ---------- voice ----------
+   Browsers talk straight to each other (WebRTC). The database only carries the
+   short notes they need to find each other, never any sound. */
+let V=null;
+const rid=()=>Math.random().toString(36).slice(2,12).padEnd(8,'0');
+const micOf=id=>{const m=!V?null:id===me?V.muted:V.present.find(p=>p.id===id)?.muted??(V.peers.get(id)?.ok?false:null);return m===null||m===undefined?'':ico(m?'micoff':'mic','mi')};
+function drawVoice(on){
+  const seated=on&&people.some(p=>p.id===me);
+  $('vbtn').hidden=!seated;$('vbtn').textContent=!V?'Voice':V.muted?'Unmute':'Mute';$('vbtn').className=V&&!V.muted?'quiet live':'quiet';
+  $('vc').hidden=!V;if(!V)return;
+  const nm=id=>people.find(p=>p.id===id)?.name||'a friend',st=f=>[...V.peers].filter(([,x])=>f(x)).map(([i])=>nm(i));
+  const ok=st(x=>x.ok),bad=st(x=>x.bad),wait=st(x=>!x.ok&&!x.bad);
+  $('vs').textContent=[ok.length&&`Talking with ${ok.join(', ')}.`,wait.length&&`Connecting to ${wait.join(', ')}…`,bad.length&&`Couldn't reach ${bad.join(', ')}. One of your networks is blocking voice.`].filter(Boolean).join(' ')||"You're in voice. Waiting for a friend to press Voice.";
+}
+async function joinVoice(){
+  if(V||joinVoice.busy)return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){net("This browser can't do voice chat. Try Chrome, Edge, Firefox or Safari.");return}
+  joinVoice.busy=true;const id=view;let mic;
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){net(e?.name==='NotFoundError'?'No microphone was found. Plug one in and press Voice again.':e?.name==='NotAllowedError'?'Your microphone is blocked. Allow it for this site in your browser, then press Voice again.':"Your microphone couldn't start. Close other apps that use it and try again.");return}
+  finally{joinVoice.busy=false}
+  if(view!==id){mic.getTracks().forEach(t=>t.stop());return}
+  net('');const v=V={id,sess:rid(),mic,muted:false,peers:new Map(),present:[],out:[],ack:[],seen:new Set(),tries:new Map(),wake:null,meters:new Map()};
+  meter(v,me,mic);v.timer=setInterval(()=>levels(v),180);render();talk('joined voice chat. Press Voice to talk too.');poll(v);
+}
+function hangUp(){
+  const v=V;if(!v)return;V=null;clearInterval(v.timer);
+  for(const[id,x]of v.peers)v.out.push({to:id,to_sess:x.sess,data:{t:'bye'}});
+  db?.voice({p_code:v.id,p_id:me,p_sess:v.sess,p_muted:v.muted,p_send:v.out.slice(-20),p_ack:[],p_leave:true}).catch(()=>{});
+  for(const x of v.peers.values())shut(x);v.mic.getTracks().forEach(t=>t.stop());v.wake?.();
+  document.querySelectorAll('.talking').forEach(e=>e.classList.remove('talking'));
+}
+function shut(x){clearTimeout(x.limit);if(x.pc){x.pc.onconnectionstatechange=null;x.pc.close()}if(x.el){x.el.srcObject=null}}
+function meter(v,id,stream){if(!ac)return;try{const a=ac.createAnalyser();a.fftSize=512;ac.createMediaStreamSource(stream).connect(a);v.meters.set(id,{a,d:new Uint8Array(512)})}catch{}}
+function levels(v){for(const e of document.querySelectorAll('[data-p]')){const m=v.meters.get(e.dataset.p);let on=false;
+  if(m&&!(e.dataset.p===me&&v.muted)){m.a.getByteTimeDomainData(m.d);let s=0;for(const x of m.d)s+=(x-128)*(x-128);on=Math.sqrt(s/512)>4}e.classList.toggle('talking',on)}}
+const post=(v,to,sess,data)=>{v.out.push({to,to_sess:sess,data});v.wake?.()};
+function link(v,id,sess,k,first){
+  const old=v.peers.get(id);if(old)shut(old);
+  const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),x={sess,pc,k,ok:false,bad:false};
+  v.peers.set(id,x);v.mic.getTracks().forEach(t=>pc.addTrack(t,v.mic));
+  pc.ontrack=e=>{const st=e.streams[0]||new MediaStream([e.track]);x.el=new Audio();x.el.autoplay=true;x.el.srcObject=st;
+    x.el.play().catch(()=>{net('Tap anywhere to hear your friends.');addEventListener('pointerdown',()=>{x.el.play().catch(()=>{});net('')},{once:true})});meter(v,id,st)};
+  const lost=()=>{if(V!==v||v.peers.get(id)!==x)return;x.ok=false;x.bad=true;const n=(v.tries.get(sess)||0)+1;v.tries.set(sess,n);
+    if(first&&n<4&&v.present.some(p=>p.sess===sess)){x.bad=false;offer(v,id,sess,k+1)}render()};
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='connected'){clearTimeout(x.limit);x.ok=true;x.bad=false;v.tries.delete(sess);render()}else if(s==='failed')lost()};
+  x.limit=setTimeout(()=>{if(!x.ok)lost()},first?20000:32000);render();return x;
+}
+const gathered=pc=>pc.iceGatheringState==='complete'?Promise.resolve():new Promise(f=>{setTimeout(f,2500);pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&f())});
+async function offer(v,id,sess,k){const x=link(v,id,sess,k,true),pc=x.pc;try{await pc.setLocalDescription(await pc.createOffer());await gathered(pc);if(v.peers.get(id)===x)post(v,id,sess,{t:'offer',k,sdp:pc.localDescription.sdp})}catch{}}
+async function heardFrom(v,m){
+  const d=m.data,x=v.peers.get(m.from);
+  if(d.t==='bye'){if(x?.sess===m.sess){shut(x);v.peers.delete(m.from);v.present=v.present.filter(p=>p.id!==m.from);render()}}
+  else if(d.t==='offer'&&m.from<me){const y=link(v,m.from,m.sess,d.k,false),pc=y.pc;await pc.setRemoteDescription({type:'offer',sdp:String(d.sdp)});await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);if(v.peers.get(m.from)===y)post(v,m.from,m.sess,{t:'answer',k:d.k,sdp:pc.localDescription.sdp})}
+  else if(d.t==='answer'&&x?.sess===m.sess&&x.k===d.k&&x.pc.signalingState==='have-local-offer')await x.pc.setRemoteDescription({type:'answer',sdp:String(d.sdp)});
+}
+async function poll(v){
+  let bad=0;
+  while(V===v){
+    const send=v.out.splice(0,10),ack=v.ack.splice(0,200);let r;
+    try{r=await db.voice({p_code:v.id,p_id:me,p_sess:v.sess,p_muted:v.muted,p_send:send,p_ack:ack,p_leave:false});bad=0}
+    catch{v.out.unshift(...send);v.ack.unshift(...ack);bad++}
+    if(V!==v)return;
+    if(r===null){hangUp();net('Voice chat ended because you left your seat.');render();return}
+    if(r){
+      const key=JSON.stringify(v.present);v.present=r.peers;if(key!==JSON.stringify(r.peers))render();
+      for(const m of r.msgs){v.ack.push(m.i);if(v.seen.has(m.i))continue;v.seen.add(m.i);heardFrom(v,m).catch(()=>{})}
+      for(const p of r.peers)if(me<p.id&&v.peers.get(p.id)?.sess!==p.sess)offer(v,p.id,p.sess,1);
+      for(const[id,x]of v.peers)if(!x.ok&&!r.peers.some(p=>p.id===id&&p.sess===x.sess)&&!x.gone)x.gone=setTimeout(()=>{if(V===v&&v.peers.get(id)===x&&!x.ok){shut(x);v.peers.delete(id);render()}},8000);
+    }
+    const busyNow=v.present.some(p=>!v.peers.get(p.id)?.ok&&!v.peers.get(p.id)?.bad);
+    if(!v.out.length||bad)await new Promise(f=>{v.wake=f;setTimeout(f,bad?2000:busyNow?900:3500)});v.wake=null;
+  }
+}
+addEventListener('pagehide',hangUp);
+
 /* ---------- drawing ---------- */
 function tapCell(i){
   const g=G(),p=myP(g);if(!g||g.status!=='play'||p<0)return;
@@ -336,10 +426,11 @@ function render(){
   $('tname').textContent=on?g.name:'Practice game';$('snd').textContent=sound?'Sound on':'Sound off';
   $('back').textContent=on?'All tables':'Home';
   $('game').classList.toggle('on',!lob);$('talk').hidden=!on||lob;$('lobby').hidden=!lob;$('quit').hidden=lob;$('play').hidden=false;$('left').hidden=lob;$('side').hidden=!on;$('play').style.gridTemplateColumns=on&&!lob?'':'minmax(0,1fr)';
-  if(on)drawChat();
+  $('snd').hidden=on;$('snd2').textContent=sound?'Sound on':'Sound off';if(on)drawChat();
+  drawVoice(on);
   if(lob)return drawLobby(g,host);
   const mine=g.status==='play'&&g.turn===p,nm=i=>view==='solo'?(i?'Computer':'You'):i===p?'You':g.players[i].name;
-  $('seats').innerHTML=g.players.map((q,i)=>`<span class="seat ${gone(g,i)?'left':g.status==='play'&&g.turn===i?'on':''}">${lan(teamOf(g,i))}${esc(nm(i))}</span>`).join('')+
+  $('seats').innerHTML=g.players.map((q,i)=>`<span data-p="${esc(q.id)}" class="seat ${gone(g,i)?'left':g.status==='play'&&g.turn===i?'on':''}">${lan(teamOf(g,i))}${esc(nm(i))}${micOf(q.id)}</span>`).join('')+
     [...Array(g.teams)].map((_,i)=>`<span class="seat" style="padding-left:12px">${TN[i+1]} rows ${g.rows.filter(r=>r.t===i+1).length} of ${+g.need}</span>`).join('');
   $('turn').textContent=g.status==='over'?'':hint?hint:mine?(sel<0?'Your turn. Pick a card.':targets(g,p,g.hands[p][sel]).length?'Now tap a glowing space.':'That card has nowhere to go.'):`${nm(g.turn)==='You'?'Your':nm(g.turn)+"'s"} turn`;
   const l=g.last,w=l&&nm(l.p);
@@ -347,9 +438,9 @@ function render(){
   if(sel>=(g.hands[p]||[]).length||!mine)sel=-1;
   const can=mine&&sel>=0?targets(g,p,g.hands[p][sel]):[];
   cells.forEach((b,i)=>{const f=g.layout[i],ch=g.chips[i],k=f+'|'+ch;
-    if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=(f===FREE?ico('spark','s'):`<span class="${red(f)}">${RK[f%12]}</span>${ico('s'+(f/12|0),'s')}`)+(ch?lan(ch,'chip'):'')}
+    if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=(f===FREE?ico('spark','s'):`<span class="${red(f)}">${RK[f%12]}</span>${ico('s'+(f/12|0),'s')}`)+(ch?`<svg class="chip" style="color:${COL[+ch]}"><use href="#ring"/></svg>`+`<svg class="mk" viewBox="0 0 12 12">${MK[+ch]}</svg>`.repeat(2):'')}
     const r=g.rows.some(x=>x.c.includes(i));
-    b.className=(f===FREE?'free ':'')+(r?'row5 ':'')+(can.includes(i)?'can ':'')+(l?.cell===i?'new':'');
+    b.className=(f===FREE?'free ':'')+(ch?`lit t${+ch} `:'')+(r?'row5 ':'')+(can.includes(i)?'can ':'')+(l?.cell===i?'new':'');
     b.tabIndex=can.includes(i)?0:-1;
     b.setAttribute('aria-label',(f===FREE?'Corner beacon':cname(f))+(ch?`, ${TN[ch]} lantern`:'')+(r?', finished row':''))});
   const hand=(p<0?[]:g.hands[p]).map((c,i)=>{const d=g.status==='play'&&!targets(g,p,c).length;
@@ -370,7 +461,7 @@ function drawLobby(g,host){
   const s=seats().slice(0,6),inn=s.some(x=>x.id===me),ok=[2,3,4,6].includes(s.length),tm=s.length===6?+$('teams').value:s.length===3?3:2;
   $('ic').textContent=view;$('link').value=location.href.split('#')[0]+'#'+view;
   $('lh').textContent=s.length?`${s.length} at the table`:'Nobody has sat down yet';
-  $('ll').innerHTML=s.map((x,i)=>`<li>${lan(i%tm+1)}${esc(x.name)}</li>`).join('');
+  $('ll').innerHTML=s.map((x,i)=>`<li data-p="${esc(x.id)}">${lan(i%tm+1)}${esc(x.name)}${micOf(x.id)}</li>`).join('');
   $('lp').textContent=s.length===5?'Five is an awkward number. Find one more friend, or play with four.':s.length<2?'Send your friends the link or the code below so they can sit down.':host?'Start whenever everyone is here.':`Waiting for ${g.hostName} to start.`;
   $('lt').hidden=!(host&&s.length===6);
   $('join').hidden=$('ln').hidden=inn||s.length>=6;$('stand').hidden=!inn||host;$('start').hidden=!host;$('close').hidden=!host;
@@ -379,7 +470,7 @@ function drawLobby(g,host){
 let chatKey='';
 function drawChat(){
   const all=people.flatMap(p=>(p.msgs||[]).map(m=>({n:p.name,...m}))).sort((a,b)=>a.at-b.at).slice(-60),k=view+JSON.stringify(all);
-  if(k===chatKey)return;const fresh=chatKey.startsWith(view)&&!$('game').classList.contains('talk');chatKey=k;if(fresh)$('talk').textContent='Chat (new)';
+  if(k===chatKey)return;const fresh=chatKey.startsWith(view)&&!$('game').classList.contains('talk');chatKey=k;if(fresh)$('talk').textContent='Chat ●';
   $('chat').innerHTML=all.length?all.map(m=>`<p><b>${esc(m.n)}</b> ${esc(m.t)}</p>`).join(''):'<p class="note">Quiet so far. Say hello.</p>';$('chat').scrollTop=1e6;
 }
 function drawHome(){
@@ -392,12 +483,13 @@ function drawHome(){
 
 /* ---------- actions ---------- */
 function enter(id){
+  if(V&&V.id!==id)hangUp();
   view=id;sel=-1;people=[];$('nm2').value=$('nm').value;chatKey='';heard='';offP?.();offP=null;net('');
   hash(id==='solo'?'':id);
   if(id!=='solo')offP=db.collection(`rooms/${id}/players`).onSnapshot(s=>{people=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>net('Table talk lost its connection. Reopen the page to get it back.'));
   render();scrollTo(0,0);botGo();
 }
-function leave(m){if($('qd').open)$('qd').close();hash('');offP?.();offP=null;view=null;sel=-1;if(m)say(m);render()}
+function leave(m){hangUp();if($('qd').open)$('qd').close();hash('');offP?.();offP=null;view=null;sel=-1;if(m)say(m);render()}
 function name(){const n=$('nm').value.trim();if(!n){say('Add your name first, so friends know who you are.');$('nm').focus();return null}store.set('name',n);return n}
 const seatDoc=id=>db.doc(`rooms/${id}/players/${me}`);
 $('nm').onchange=()=>store.set('name',$('nm').value.trim());
@@ -421,7 +513,7 @@ $('talk').onclick=()=>{const o=$('game').classList.toggle('talk');$('talk').text
 async function quitNow(){
   const id=view,g=G();
   if(id==='solo'){clearTimeout(bt);solo=null;store.set('solo','');leave('You quit the practice game.');return}
-  const p=myP(g);
+  hangUp();const p=myP(g);
   if(g.status==='play'&&p>=0){
     const ok=await write(async()=>{for(let k=0;;k++){
         const x=await db.doc('rooms/'+id).get();if(!x.exists||x.data().status!=='play')break;
@@ -434,10 +526,12 @@ async function quitNow(){
 $('quit').onclick=()=>{const g=G();if(g.status!=='play'||(view!=='solo'&&myP(g)<0)){quitNow();return}
   const more=view!=='solo'&&g.players.length-(g.out||[]).length>2;
   $('qp').textContent=view==='solo'?'This practice game will be thrown away.':more?"You can't come back to this game. The others can keep playing without you if there are still two teams.":"You can't come back to this game, and your rival wins.";$('qd').showModal()};
+$('vbtn').onclick=()=>{if(!V){joinVoice();return}V.muted=!V.muted;V.mic.getTracks().forEach(t=>t.enabled=!V.muted);V.wake?.();render()};
+$('vleave').onclick=()=>{hangUp();render()};
 $('qn').onclick=()=>$('qd').close();
 $('qy').onclick=()=>{$('qd').close();quitNow()};
 $('back').onclick=()=>leave('');
-$('snd').onclick=()=>{sound=!sound;store.set('snd',sound?'on':'off');render()};
+$('snd2').onclick=$('snd').onclick=()=>{sound=!sound;store.set('snd',sound?'on':'off');render()};
 $('hand').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=G();if(g.status!=='play'||g.turn!==myP(g))return;const i=+b.dataset.i;hint='';sel=sel===i?-1:i;render();$('hand').children[i]?.focus()};
 $('swap').onclick=()=>commit(swap(G(),myP(G()),sel));
 $('pass').onclick=()=>commit(pass(G()));
