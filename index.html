@@ -76,7 +76,7 @@ input,select{background:#fff;color:var(--ink);width:100%}
 <section><h2>Your tables</h2><div id="tables"></div></section>
 </div>
 <div id="rules"><div class="wrap"><h2>How to play</h2><ul>
-<li><svg><use href="#s3"/></svg><div>On your turn, pick a card and light either matching space. You draw a new card automatically. Hands are seven cards for two players, six for three, and five for four or more.</div></li>
+<li><svg><use href="#s3"/></svg><div>On your turn, pick a card and light either matching space. The board is the same every game, with each suit in order. You draw a new card automatically. Hands are seven cards for two players, six for three, and five for four or more.</div></li>
 <li><svg><use href="#s1"/></svg><div><b>Red Jacks</b> light any empty space you like.</div></li>
 <li><svg><use href="#s0"/></svg><div><b>Black Jacks</b> blow out one rival lantern, unless it's part of a finished row.</div></li>
 <li><svg style="color:var(--c1)"><use href="#lan"/></svg><div>Five in a line, any direction, is a row. Corner beacons count for everyone.</div></li>
@@ -172,9 +172,12 @@ const DIR=[[0,1],[1,0],[1,1],[1,-1]],WIN=[];
 for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(const[a,b]of DIR){const R=r+a*4,C=c+b*4;if(R<10&&C<10&&C>=0)WIN.push([0,1,2,3,4].map(k=>(r+a*k)*10+c+b*k))}
 const AT=Array.from({length:100},(_,i)=>WIN.filter(w=>w.includes(i)));
 const CORNER=[0,9,90,99];
+// Harbor chart: each quarter reads left to right, one suit A to K and then a second suit.
+// The lower half is the upper half turned upside down, so a card's twin is always straight across the middle.
+const CHART=Array(100).fill(FREE);
+for(const[col,suits]of[[0,[0,1]],[5,[2,3]]]){let k=0;for(let y=0;y<5;y++)for(let x=col;x<col+5;x++){const i=y*10+x;if(CORNER.includes(i))continue;CHART[i]=CHART[99-i]=suits[k/12|0]*12+k%12;k++}}
 function deal(players,teams,first=0){
-  const two=()=>shuffle([...Array(96)].map((_,i)=>i%48)),lay=two(),layout=[];
-  for(let i=0;i<100;i++)layout.push(CORNER.includes(i)?FREE:lay.pop());
+  const two=()=>shuffle([...Array(96)].map((_,i)=>i%48)),layout=[...CHART];
   const deck=shuffle([...two(),...Array(4).fill(SPARK),...Array(4).fill(GUST)]);
   const size={2:7,3:6,4:5,6:5}[players.length];
   return{status:'play',players,teams,need:teams===3?1:2,layout,chips:Array(100).fill(0),rows:[],hands:players.map(()=>deck.splice(0,size)),deck,disc:[],turn:first,first,swapped:false,passes:0,last:null,winner:0,n:1};
@@ -312,7 +315,7 @@ function render(){
     [...Array(g.teams)].map((_,i)=>`<span class="seat" style="padding-left:12px">${TN[i+1]} rows ${g.rows.filter(r=>r.t===i+1).length} of ${+g.need}</span>`).join('');
   $('turn').textContent=g.status==='over'?'':mine?(sel<0?'Your turn. Pick a card.':targets(g,p,g.hands[p][sel]).length?'Now tap a glowing space.':'That card has nowhere to go.'):`${nm(g.turn)==='You'?'Your':nm(g.turn)+"'s"} turn`;
   const l=g.last,w=l&&nm(l.p);
-  $('last').textContent=!l?'The board is laid out fresh every game.':l.k==='play'?(l.card===GUST?`${w} blew out a lantern on ${cname(g.layout[l.cell])}.`:`${w} lit ${cname(g.layout[l.cell])}${l.card===SPARK?' with a red Jack':''}${l.made?' and finished a row!':'.'}`):l.k==='quit'?`${w} quit the game.`:l.k==='swap'?`${w} swapped a card.`:l.k==='skip'?`${w} ${w==='You'?'were':'was'} skipped.`:`${w} passed.`;
+  $('last').textContent=!l?'Cards run in order, and every card has a twin on the opposite side.':l.k==='play'?(l.card===GUST?`${w} blew out a lantern on ${cname(g.layout[l.cell])}.`:`${w} lit ${cname(g.layout[l.cell])}${l.card===SPARK?' with a red Jack':''}${l.made?' and finished a row!':'.'}`):l.k==='quit'?`${w} quit the game.`:l.k==='swap'?`${w} swapped a card.`:l.k==='skip'?`${w} ${w==='You'?'were':'was'} skipped.`:`${w} passed.`;
   if(sel>=(g.hands[p]||[]).length||!mine)sel=-1;
   const can=mine&&sel>=0?targets(g,p,g.hands[p][sel]):[];
   cells.forEach((b,i)=>{const f=g.layout[i],ch=g.chips[i],k=f+'|'+ch;
