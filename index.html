@@ -299,9 +299,10 @@ function say(m){$('msg').textContent=m;$('msg').hidden=!m}
 function net(m){$('net').textContent=m;$('net').hidden=!m}
 function hash(h){try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}catch{}}
 const NOACCESS='That table is full, has already started, or was closed.';
-async function write(fn){busy=true;render();try{await fn();net('');return true}catch(e){
+let wmsg='';
+async function write(fn){busy=true;render();try{await fn();if(wmsg&&$('net').textContent===wmsg)net('');wmsg='';return true}catch(e){
   const m=e?.code==='conflict'?'The board changed just before your move. Have another look.':e?.code==='invalid_argument'?NOACCESS:e?.code==='quota_exceeded'?'The harbor is full. Close some old tables and try again.':"That didn't go through. Check your connection and try again.";
-  net(m);say(m);return false}finally{busy=false;render()}}
+  wmsg=m;net(m);say(m);return false}finally{busy=false;render()}}
 async function commit(g){
   if(!g)return;sel=-1;
   if(view==='solo'){solo=g;store.set('solo',JSON.stringify(g));render();botGo();return}
@@ -331,46 +332,79 @@ function ping(){if(!sound||!ac)return;[660,880].forEach((f,i)=>{const o=ac.creat
 addEventListener('pointerdown',()=>{try{ac??=new AudioContext();ac.resume()}catch{}});
 
 /* ---------- voice ----------
-   Browsers talk straight to each other (WebRTC). The database only carries the
-   short notes they need to find each other, never any sound. */
+   Browsers talk straight to each other (WebRTC) when they can. The database only
+   carries the short notes they need to find each other; no sound is ever stored. */
 let V=null;
 const rid=()=>Math.random().toString(36).slice(2,12).padEnd(8,'0');
 const micOf=id=>{const m=!V?null:id===me?V.muted:V.present.find(p=>p.id===id)?.muted??(V.peers.get(id)?.ok?false:null);return m===null||m===undefined?'':ico(m?'micoff':'mic','mi')};
 function drawVoice(on){
   const seated=on&&people.some(p=>p.id===me);
-  $('vbtn').hidden=!seated;$('vbtn').textContent=!V?'Voice':V.muted?'Unmute':'Mute';$('vbtn').className=V&&!V.muted?'quiet live':'quiet';
+  $('vbtn').hidden=!seated;$('vbtn').textContent=!V?'Voice':!V.mic?'Listening':V.muted?'Unmute':'Mute';$('vbtn').className=V&&!V.muted?'quiet live':'quiet';
   $('vc').hidden=!V;if(!V)return;
-  const nm=id=>people.find(p=>p.id===id)?.name||'a friend',st=f=>[...V.peers].filter(([,x])=>f(x)).map(([i])=>nm(i));
-  const ok=st(x=>x.ok),bad=st(x=>x.bad),wait=st(x=>!x.ok&&!x.bad);
-  $('vs').textContent=[ok.length&&`Talking with ${ok.join(', ')}.`,wait.length&&`Connecting to ${wait.join(', ')}…`,bad.length&&`Couldn't reach ${bad.join(', ')}. One of your networks is blocking voice.`].filter(Boolean).join(' ')||"You're in voice. Waiting for a friend to press Voice.";
+  const nm=p=>people.find(q=>q.id===p.id)?.name||'a friend',up=p=>V.peers.get(p.id)?.ok||V.via;
+  const ok=V.present.filter(up).map(nm),wait=V.present.filter(p=>!up(p)).map(nm);
+  $('vs').textContent=[ok.length&&`Talking with ${ok.join(', ')}.`,wait.length&&`Connecting to ${wait.join(', ')}…`].filter(Boolean).join(' ')||`You're in voice at ${G()?.name}. Nobody else has pressed Voice at this table yet.`;
 }
 async function joinVoice(){
   if(V||joinVoice.busy)return;
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){net("This browser can't do voice chat. Try Chrome, Edge, Firefox or Safari.");return}
   joinVoice.busy=true;const id=view;let mic;
-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
-  catch(e){net(e?.name==='NotFoundError'?'No microphone was found. Plug one in and press Voice again.':e?.name==='NotAllowedError'?'Your microphone is blocked. Allow it for this site in your browser, then press Voice again.':"Your microphone couldn't start. Close other apps that use it and try again.");return}
+  let why='';try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){why=(e?.name==='NotFoundError'?'No microphone was found':e?.name==='NotAllowedError'?'Your microphone is blocked for this site':"Your microphone couldn't start")+', so you can listen but not talk. Fix that, then press Leave voice and Voice again.'}
   finally{joinVoice.busy=false}
-  if(view!==id){mic.getTracks().forEach(t=>t.stop());return}
-  net('');const v=V={id,sess:rid(),mic,muted:false,peers:new Map(),present:[],out:[],ack:[],seen:new Set(),tries:new Map(),wake:null,meters:new Map()};
-  meter(v,me,mic);v.timer=setInterval(()=>levels(v),180);render();talk('joined voice chat. Press Voice to talk too.');poll(v);
+  try{ac??=new AudioContext();ac.resume()}catch{}
+  if(view!==id){mic?.getTracks().forEach(t=>t.stop());return}
+  net(why);const v=V={id,sess:rid(),mic,muted:!mic,heard:new Map(),via:false,ws:null,peers:new Map(),present:[],out:[],ack:[],seen:new Set(),tries:new Map(),wake:null,meters:new Map()};
+  if(mic)meter(v,me,mic);v.timer=setInterval(()=>levels(v),180);render();talk('joined voice chat. Press Voice to talk too.');poll(v);
+}
+/* Backup route: when two browsers can't reach each other directly, speech goes through
+   Supabase Realtime in small 16 kHz pieces, only while somebody is actually talking. */
+const RATE=16000,WORK=`registerProcessor('cut',class extends AudioWorkletProcessor{constructor(){super();this.o=new Float32Array(2560);this.n=0;this.p=0;this.s=0;this.c=0}
+process(i){const x=i[0][0];if(x)for(const v of x){this.s+=v;this.c++;this.p+=${RATE};if(this.p>=sampleRate){this.p-=sampleRate;this.o[this.n++]=this.s/this.c;this.s=0;this.c=0;if(this.n===2560){this.port.postMessage(this.o.slice());this.n=0}}}return true}})`;
+const mu=x=>{const m=Math.min(1,Math.abs(x)),y=Math.log1p(255*m)/Math.log(256)*127|0;return x<0?y+128:y};
+const UN=Float32Array.from({length:256},(_,b)=>{const y=(b&127)/127;return(b>127?-1:1)*(256**y-1)/255});
+const needy=v=>v.present.some(p=>!v.peers.get(p.id)?.ok);
+async function relay(v,key){
+  if(v.ws||Date.now()<(v.again||0))return;v.again=Date.now()+4000;
+  const topic='realtime:'+key,ws=v.ws=new WebSocket(API.replace('https','wss')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+KEY);let ref=1;
+  const put=(t,event,payload)=>ws.readyState===1&&ws.send(JSON.stringify({topic:t,event,payload,ref:String(++ref),join_ref:t===topic?'1':null}));
+  ws.onopen=()=>{ws.send(JSON.stringify({topic,event:'phx_join',payload:{config:{broadcast:{ack:false,self:false},presence:{enabled:false},private:false}},ref:'1',join_ref:'1'}));v.beat=setInterval(()=>put('phoenix','heartbeat',{}),20000)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.event==='phx_reply'&&m.ref==='1'){if(m.payload?.status==='ok'){v.via=true;render()}else ws.close()}
+    else if(m.event==='broadcast'&&m.payload?.event==='a')hear(v,m.payload.payload)};
+  ws.onclose=()=>{clearInterval(v.beat);if(v.ws===ws)v.ws=null;if(V===v){v.via=false;render()}};
+  v.put=d=>put(topic,'broadcast',{type:'broadcast',event:'a',payload:{s:me,d}});
+  if(v.mic&&!v.cut&&ac)try{const u=URL.createObjectURL(new Blob([WORK],{type:'text/javascript'}));await ac.audioWorklet.addModule(u).catch(()=>{});URL.revokeObjectURL(u);if(V!==v)return;
+    const src=ac.createMediaStreamSource(v.mic),n=v.cut=new AudioWorkletNode(ac,'cut'),z=ac.createGain();z.gain.value=0;src.connect(n).connect(z).connect(ac.destination);let hold=0,prev=null;
+    n.port.onmessage=e=>{const x=e.data;let q=0;for(const y of x)q+=y*y;q=Math.sqrt(q/x.length);
+      const was=hold;hold=q>.006?5:Math.max(0,hold-1);if(v.muted||!v.via||!needy(v)){prev=null;hold=0;return}
+      const send=a=>{let b='';for(const y of a)b+=String.fromCharCode(mu(y));v.put(btoa(b))};
+      if(hold){if(!was&&prev)send(prev);send(x);prev=null}else prev=x}}catch{}
+}
+function hear(v,m){
+  if(V!==v||!ac||!m||typeof m.d!=='string'||m.d.length>8000||m.s===me||!v.present.some(p=>p.id===m.s)||v.peers.get(m.s)?.ok)return;
+  let b;try{b=atob(m.d)}catch{return}if(!b)return;
+  const buf=ac.createBuffer(1,b.length,RATE),c=buf.getChannelData(0);let q=0;for(let i=0;i<b.length;i++){c[i]=UN[b.charCodeAt(i)];q+=c[i]*c[i]}
+  const h=v.heard.get(m.s)||{t:0,at:0};v.heard.set(m.s,h);if(Math.sqrt(q/b.length)>.004)h.at=Date.now();
+  const now=ac.currentTime;if(h.t<now)h.t=now+.18;if(h.t>now+1.2)return; // never fall far behind
+  const n=ac.createBufferSource();n.buffer=buf;n.connect(ac.destination);n.start(h.t);h.t+=buf.duration;
 }
 function hangUp(){
-  const v=V;if(!v)return;V=null;clearInterval(v.timer);
+  const v=V;if(!v)return;V=null;clearInterval(v.timer);clearInterval(v.beat);v.ws?.close();v.cut?.disconnect();
   for(const[id,x]of v.peers)v.out.push({to:id,to_sess:x.sess,data:{t:'bye'}});
   db?.voice({p_code:v.id,p_id:me,p_sess:v.sess,p_muted:v.muted,p_send:v.out.slice(-20),p_ack:[],p_leave:true}).catch(()=>{});
-  for(const x of v.peers.values())shut(x);v.mic.getTracks().forEach(t=>t.stop());v.wake?.();
+  for(const x of v.peers.values())shut(x);v.mic?.getTracks().forEach(t=>t.stop());v.wake?.();
   document.querySelectorAll('.talking').forEach(e=>e.classList.remove('talking'));
 }
 function shut(x){clearTimeout(x.limit);if(x.pc){x.pc.onconnectionstatechange=null;x.pc.close()}if(x.el){x.el.srcObject=null}}
 function meter(v,id,stream){if(!ac)return;try{const a=ac.createAnalyser();a.fftSize=512;ac.createMediaStreamSource(stream).connect(a);v.meters.set(id,{a,d:new Uint8Array(512)})}catch{}}
 function levels(v){for(const e of document.querySelectorAll('[data-p]')){const m=v.meters.get(e.dataset.p);let on=false;
-  if(m&&!(e.dataset.p===me&&v.muted)){m.a.getByteTimeDomainData(m.d);let s=0;for(const x of m.d)s+=(x-128)*(x-128);on=Math.sqrt(s/512)>4}e.classList.toggle('talking',on)}}
+  if(m&&!(e.dataset.p===me&&v.muted)){m.a.getByteTimeDomainData(m.d);let s=0;for(const x of m.d)s+=(x-128)*(x-128);on=Math.sqrt(s/512)>4}if(!on&&Date.now()-(v.heard.get(e.dataset.p)?.at||0)<350)on=true;e.classList.toggle('talking',on)}}
 const post=(v,to,sess,data)=>{v.out.push({to,to_sess:sess,data});v.wake?.()};
 function link(v,id,sess,k,first){
   const old=v.peers.get(id);if(old)shut(old);
   const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),x={sess,pc,k,ok:false,bad:false};
-  v.peers.set(id,x);v.mic.getTracks().forEach(t=>pc.addTrack(t,v.mic));
+  v.peers.set(id,x);if(v.mic)v.mic.getTracks().forEach(t=>pc.addTrack(t,v.mic));else if(first)pc.addTransceiver('audio',{direction:'recvonly'});
   pc.ontrack=e=>{const st=e.streams[0]||new MediaStream([e.track]);x.el=new Audio();x.el.autoplay=true;x.el.srcObject=st;
     x.el.play().catch(()=>{net('Tap anywhere to hear your friends.');addEventListener('pointerdown',()=>{x.el.play().catch(()=>{});net('')},{once:true})});meter(v,id,st)};
   const lost=()=>{if(V!==v||v.peers.get(id)!==x)return;x.ok=false;x.bad=true;const n=(v.tries.get(sess)||0)+1;v.tries.set(sess,n);
@@ -400,6 +434,7 @@ async function poll(v){
       for(const p of r.peers)if(me<p.id&&v.peers.get(p.id)?.sess!==p.sess)offer(v,p.id,p.sess,1);
       for(const[id,x]of v.peers)if(!x.ok&&!r.peers.some(p=>p.id===id&&p.sess===x.sess)&&!x.gone)x.gone=setTimeout(()=>{if(V===v&&v.peers.get(id)===x&&!x.ok){shut(x);v.peers.delete(id);render()}},8000);
     }
+    if(needy(v)){v.since??=Date.now();if(r?.key&&Date.now()-v.since>4000)relay(v,r.key).catch(()=>{})}else v.since=null;
     const busyNow=v.present.some(p=>!v.peers.get(p.id)?.ok&&!v.peers.get(p.id)?.bad);
     if(!v.out.length||bad)await new Promise(f=>{v.wake=f;setTimeout(f,bad?2000:busyNow?900:3500)});v.wake=null;
   }
@@ -526,7 +561,7 @@ async function quitNow(){
 $('quit').onclick=()=>{const g=G();if(g.status!=='play'||(view!=='solo'&&myP(g)<0)){quitNow();return}
   const more=view!=='solo'&&g.players.length-(g.out||[]).length>2;
   $('qp').textContent=view==='solo'?'This practice game will be thrown away.':more?"You can't come back to this game. The others can keep playing without you if there are still two teams.":"You can't come back to this game, and your rival wins.";$('qd').showModal()};
-$('vbtn').onclick=()=>{if(!V){joinVoice();return}V.muted=!V.muted;V.mic.getTracks().forEach(t=>t.enabled=!V.muted);V.wake?.();render()};
+$('vbtn').onclick=()=>{if(!V){joinVoice();return}if(!V.mic){net('You can only listen right now. To talk, fix your microphone, then press Leave voice and Voice again.');return}V.muted=!V.muted;V.mic.getTracks().forEach(t=>t.enabled=!V.muted);V.wake?.();render()};
 $('vleave').onclick=()=>{hangUp();render()};
 $('qn').onclick=()=>$('qd').close();
 $('qy').onclick=()=>{$('qd').close();quitNow()};
